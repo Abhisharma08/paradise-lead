@@ -1,0 +1,13 @@
+{
+  "name": "catalogue-lead-form",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch server.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test",
+    "check:sheets": "node --env-file-if-exists=.env scripts/check-sheets.mjs"
+  }
+}
