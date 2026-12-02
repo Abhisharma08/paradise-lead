@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch server.mjs",
     "start": "node --env-file-if-exists=.env server.mjs",
+    "build": "node scripts/build-vercel.mjs",
     "test": "node --test",
     "check:sheets": "node --env-file-if-exists=.env scripts/check-sheets.mjs"
   }

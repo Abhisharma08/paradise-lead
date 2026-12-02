@@ -58,7 +58,7 @@ async function loadCatalogue() {
   return pdf;
 }
 
-export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogue } = {}) {
+export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogue, catalogueDownloadUrl = null } = {}) {
   const attempts = new Map();
   return http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -91,10 +91,14 @@ export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogu
         }
         attempt.count++;
         attempts.set(ip, attempt);
-        let raw = '';
-        for await (const chunk of req) {
-          raw += chunk;
-          if (Buffer.byteLength(raw) > 8192) return json(413, { error: 'Submission is too large.' });
+        // Vercel may have already parsed the request body before invoking us.
+        let raw = req.body === undefined ? '' : typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+        if (Buffer.byteLength(raw) > 8192) return json(413, { error: 'Submission is too large.' });
+        if (req.body === undefined) {
+          for await (const chunk of req) {
+            raw += chunk;
+            if (Buffer.byteLength(raw) > 8192) return json(413, { error: 'Submission is too large.' });
+          }
         }
         let data;
         try { data = JSON.parse(raw); } catch { return json(400, { error: 'Invalid submission.' }); }
@@ -104,7 +108,7 @@ export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogu
         if (typeof data.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.requestId)) return json(400, { error: 'Please refresh the page and try again.' });
         // Check the PDF first so missing assets never create an unusable lead submission.
         let pdf;
-        try { pdf = await getCatalogue(); } catch {
+        try { if (!catalogueDownloadUrl) pdf = await getCatalogue(); } catch {
           return json(503, { error: 'The catalogue is temporarily unavailable. Please try again later.' });
         }
         try { await saveLead(lead, data.requestId); } catch (error) {
@@ -125,6 +129,9 @@ export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogu
           console.error(`[${code}] ${messages[code] || 'Sheets did not confirm the submission.'}`);
           return json(503, { error: 'We could not confirm your details were saved. Please try again.' });
         }
+        // Vercel delivers large PDFs as static assets, outside function limits.
+        // The build verifies and copies this file before deployment succeeds.
+        if (catalogueDownloadUrl) return json(200, { success: true, downloadUrl: catalogueDownloadUrl });
         res.writeHead(200, {
           'Content-Type': 'application/pdf',
           'Content-Disposition': 'attachment; filename="catalogue.pdf"',

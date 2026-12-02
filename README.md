@@ -19,7 +19,15 @@ The supplied Paradise Furniture logo URL is configured in `config.mjs` and the i
 
 Both supplied catalogues have been combined into `assets/catalogue.pdf`: Modular Furniture (33 pages), followed by Office Seatings (69 pages), for 102 pages total. Page dimensions and content streams are preserved. Bookmarks identify each catalogue. Rebuild after replacing the source PDFs with `python3 scripts/merge_catalogues.py` (requires `pypdf`).
 
-The server serves only an explicit list of webpage assets. Neither the combined catalogue nor the original PDFs in `public/` are available by direct URL. The combined PDF is sent only after a successful lead submission. Deploy with `npm start`, not a generic static server.
+The local Node server serves only an explicit list of webpage assets and sends the PDF after saving a lead. The Vercel deployment serves the combined catalogue as a public static asset to avoid function response size limits; the form starts the download after a successful lead submission. The original PDFs are not copied to the Vercel build output.
+
+## Deploy on Vercel
+
+`vercel.json` explicitly selects the **Other** framework preset, builds static files into `dist/`, and uses `api/config.mjs` and `api/leads.mjs` as Node serverless functions. The homepage does not depend on invoking a function. `npm run build` checks the PDF signature and copies the combined catalogue into the static output. The function returns only a small download response after Google confirms the lead was saved. Vercel serves the 28 MB PDF directly, avoiding its [function response limit](https://vercel.com/docs/errors/function_response_payload_too_large).
+
+In Vercel Project Settings, use the repository root as Root Directory. Use the repository's build settings (`npm run build`, output directory `dist`); remove older dashboard overrides or routing configuration if present. Add `GOOGLE_SHEETS_WEBHOOK_URL` and `GOOGLE_SHEETS_WEBHOOK_SECRET` under **Settings → Environment Variables** for Production (and Preview if needed), using the same values as local `.env`. The local `.env` file is not committed or deployed. Redeploy after setting these values. Do not use `npm start` as a Vercel build command.
+
+The static homepage should load even without Google credentials. Check `/api/config` for a JSON response, then submit the form to verify Sheets saving and the static PDF download. A successful build or unit test does not by itself prove the live Vercel settings and Google permissions are correct.
 
 ## Connect Google Sheets
 

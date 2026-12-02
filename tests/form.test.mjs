@@ -5,15 +5,18 @@ import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../server.mjs';
 import { validateLead } from '../public/validation.js';
+import configHandler from '../api/config.mjs';
+import leadsHandler from '../api/leads.mjs';
 
 const lead = { name: 'Asha Kumar', phone: '9876543210', email: 'asha@example.com' };
 const pdf = Buffer.from('%PDF-1.7\nTest fixture');
-async function withApp(options, run) {
+async function withApp({ parsedBody = false, requestHandler, ...options }, run) {
   const server = createApp(options);
-  const handler = server.listeners('request')[0];
+  const handler = requestHandler || server.listeners('request')[0];
   // Exercise the actual request handler without requiring a listening socket.
   const request = (url, method, body, headers = {}) => new Promise((resolve, reject) => {
-    const req = Readable.from(body ? [Buffer.from(body)] : []);
+    const req = Readable.from(body && !parsedBody ? [Buffer.from(body)] : []);
+    if (parsedBody && body) req.body = JSON.parse(body);
     Object.assign(req, { url, method, headers: { host: 'localhost', ...Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value])) } });
     req.socket = { remoteAddress: '127.0.0.1' };
     const responseHeaders = new Headers();
@@ -110,5 +113,29 @@ test('returns the actual combined catalogue after a confirmed save', async () =>
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-length'), String(catalogue.length));
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), catalogue);
+  });
+});
+
+test('serverless mode accepts a parsed body and returns a small download response only after saving', async () => {
+  let saved = false;
+  await withApp({ parsedBody: true, catalogueDownloadUrl: '/catalogue.pdf', getCatalogue: async () => { throw Error('Do not load a large PDF into a function'); }, saveLead: async data => { assert.deepEqual(data, lead); saved = true; } }, async ({ post }) => {
+    const response = await post(lead);
+    assert.equal(saved, true);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { success: true, downloadUrl: '/catalogue.pdf' });
+  });
+  await withApp({ parsedBody: true, catalogueDownloadUrl: '/catalogue.pdf', saveLead: async () => { throw Error('save failed'); } }, async ({ post }) => {
+    const response = await post(lead);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).downloadUrl, undefined);
+  });
+});
+
+test('Vercel entry points serve config and reject invalid submissions without opening a port', async () => {
+  await withApp({ requestHandler: configHandler }, async ({ get }) => {
+    assert.equal((await get('/api/config')).status, 200);
+  });
+  await withApp({ requestHandler: leadsHandler, parsedBody: true }, async ({ post }) => {
+    assert.equal((await post({ ...lead, phone: '123' })).status, 400);
   });
 });

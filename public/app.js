@@ -64,10 +64,19 @@ form.addEventListener('submit', async event => {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || 'We could not save your details. Please try again.');
     }
-    if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The catalogue could not be downloaded. Please try again.');
-    const pdf = await response.blob();
-    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-    downloadUrl = URL.createObjectURL(pdf);
+    const type = response.headers.get('content-type') || '';
+    let nextUrl;
+    if (type.includes('application/pdf')) {
+      nextUrl = URL.createObjectURL(await response.blob());
+    } else if (type.includes('application/json')) {
+      const result = await response.json();
+      if (result.success !== true || result.downloadUrl !== '/catalogue.pdf') throw new Error('The catalogue could not be downloaded. Please try again.');
+      nextUrl = result.downloadUrl;
+    } else {
+      throw new Error('The catalogue could not be downloaded. Please try again.');
+    }
+    if (downloadUrl?.startsWith('blob:')) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = nextUrl;
     again.href = downloadUrl;
     again.download = 'catalogue.pdf';
     again.click();
