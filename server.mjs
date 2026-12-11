@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateLead } from './public/validation.js';
-import { company } from './config.mjs';
+import { company, catalogues } from './config.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const staticFiles = new Map([
@@ -52,13 +52,7 @@ export async function saveToSheets(lead, requestId, { endpoint = process.env.GOO
   if (lead.action === 'check' && (result.version !== 'catalogue-v2' || result.checked !== true)) throw Object.assign(new Error('Diagnostic check not supported'), { code: 'SHEETS_OLD_DEPLOYMENT' });
 }
 
-async function loadCatalogue() {
-  const pdf = await readFile(resolve(root, process.env.CATALOGUE_PATH || 'assets/catalogue.pdf'));
-  if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('Catalogue must be a PDF');
-  return pdf;
-}
-
-export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogue, catalogueDownloadUrl = null } = {}) {
+export function createApp({ saveLead = saveToSheets } = {}) {
   const attempts = new Map();
   return http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -106,11 +100,6 @@ export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogu
         const { lead, valid, errors } = validateLead(data);
         if (!valid) return json(400, { error: 'Please check all three fields.', fields: errors });
         if (typeof data.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.requestId)) return json(400, { error: 'Please refresh the page and try again.' });
-        // Check the PDF first so missing assets never create an unusable lead submission.
-        let pdf;
-        try { if (!catalogueDownloadUrl) pdf = await getCatalogue(); } catch {
-          return json(503, { error: 'The catalogue is temporarily unavailable. Please try again later.' });
-        }
         try { await saveLead(lead, data.requestId); } catch (error) {
           // Fixed diagnostic codes only: never log visitor data, secrets, or URLs.
           const messages = {
@@ -129,16 +118,7 @@ export function createApp({ saveLead = saveToSheets, getCatalogue = loadCatalogu
           console.error(`[${code}] ${messages[code] || 'Sheets did not confirm the submission.'}`);
           return json(503, { error: 'We could not confirm your details were saved. Please try again.' });
         }
-        // Vercel delivers large PDFs as static assets, outside function limits.
-        // The build verifies and copies this file before deployment succeeds.
-        if (catalogueDownloadUrl) return json(200, { success: true, downloadUrl: catalogueDownloadUrl });
-        res.writeHead(200, {
-          'Content-Type': 'application/pdf',
-          'Content-Disposition': 'attachment; filename="catalogue.pdf"',
-          'Content-Length': pdf.length,
-          'Cache-Control': 'no-store',
-        });
-        return res.end(pdf);
+        return json(200, { success: true, catalogues });
       }
       if ((req.method === 'GET' || req.method === 'HEAD') && staticFiles.has(path)) {
         const [file, type] = staticFiles.get(path);

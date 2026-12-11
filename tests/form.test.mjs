@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { readFile } from 'node:fs/promises';
 import { createApp } from '../server.mjs';
 import { validateLead } from '../public/validation.js';
 import configHandler from '../api/config.mjs';
 import leadsHandler from '../api/leads.mjs';
 
 const lead = { name: 'Asha Kumar', phone: '9876543210', email: 'asha@example.com' };
-const pdf = Buffer.from('%PDF-1.7\nTest fixture');
+const expectedCatalogues = [
+  { id: 'office-seatings', label: 'Office Seatings', url: 'https://workdrive.zohoexternal.in/file/alya5f35083f9936540d98a8ec51ca3d87aa3' },
+  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: 'https://workdrive.zohoexternal.in/file/alya5b75967f635d64e23840488c410267356' },
+];
 async function withApp({ parsedBody = false, requestHandler, ...options }, run) {
   const server = createApp(options);
   const handler = requestHandler || server.listeners('request')[0];
@@ -43,12 +45,12 @@ test('validation accepts international names and 10-digit Indian mobile numbers'
   assert.equal(validateLead({ ...lead, email: 'asha@example' }).valid, false);
 });
 
-test('PDF is returned only after Sheets confirms saving', async () => {
+test('both catalogue links are returned only after Sheets confirms saving', async () => {
   let finish;
   let started;
   const saving = new Promise(resolve => started = resolve);
   const confirmation = new Promise(resolve => finish = resolve);
-  await withApp({ getCatalogue: async () => pdf, saveLead: async (value) => {
+  await withApp({ saveLead: async (value) => {
     assert.deepEqual(value, lead); started(); await confirmation;
   } }, async ({ post }) => {
     let completed = false;
@@ -58,31 +60,25 @@ test('PDF is returned only after Sheets confirms saving', async () => {
     finish();
     const result = await response;
     assert.equal(result.status, 200);
-    assert.equal(result.headers.get('content-type'), 'application/pdf');
-    assert.match(result.headers.get('content-disposition'), /attachment/);
-    assert.deepEqual(Buffer.from(await result.arrayBuffer()), pdf);
+    assert.equal(result.headers.get('content-type'), 'application/json');
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await result.json(), { success: true, catalogues: expectedCatalogues });
   });
 });
 
-test('Sheets failure never returns a PDF or pretends submission succeeded', async () => {
-  await withApp({ getCatalogue: async () => pdf, saveLead: async () => { throw Error('offline'); } }, async ({ post }) => {
+test('Sheets failure never returns catalogue links or pretends submission succeeded', async () => {
+  await withApp({ saveLead: async () => { throw Error('offline'); } }, async ({ post }) => {
     const response = await post(lead);
     assert.equal(response.status, 503);
-    assert.match((await response.json()).error, /could not confirm/);
-  });
-});
-
-test('missing PDF prevents writing a lead', async () => {
-  let saved = false;
-  await withApp({ getCatalogue: async () => { throw Error('missing'); }, saveLead: async () => { saved = true; } }, async ({ post }) => {
-    assert.equal((await post(lead)).status, 503);
-    assert.equal(saved, false);
+    const body = await response.json();
+    assert.match(body.error, /could not confirm/);
+    assert.equal(body.catalogues, undefined);
   });
 });
 
 test('invalid leads and cross-origin submissions never reach Sheets', async () => {
   let saved = false;
-  await withApp({ getCatalogue: async () => pdf, saveLead: async () => { saved = true; } }, async ({ post }) => {
+  await withApp({ saveLead: async () => { saved = true; } }, async ({ post }) => {
     assert.equal((await post({ ...lead, phone: 'bad' })).status, 400);
     assert.equal((await post({ ...lead, phone: '+919876543210' })).status, 400);
     assert.equal((await post({ ...lead, phone: '5123456789' })).status, 400);
@@ -106,28 +102,18 @@ test('serves form with button initially hidden and refuses arbitrary file paths'
   });
 });
 
-test('returns the actual combined catalogue after a confirmed save', async () => {
-  const catalogue = await readFile(new URL('../assets/catalogue.pdf', import.meta.url));
-  await withApp({ saveLead: async () => {} }, async ({ post }) => {
-    const response = await post(lead);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('content-length'), String(catalogue.length));
-    assert.deepEqual(Buffer.from(await response.arrayBuffer()), catalogue);
-  });
-});
-
-test('serverless mode accepts a parsed body and returns a small download response only after saving', async () => {
+test('serverless mode accepts a parsed body and returns the two catalogue links after saving', async () => {
   let saved = false;
-  await withApp({ parsedBody: true, catalogueDownloadUrl: '/catalogue.pdf', getCatalogue: async () => { throw Error('Do not load a large PDF into a function'); }, saveLead: async data => { assert.deepEqual(data, lead); saved = true; } }, async ({ post }) => {
+  await withApp({ parsedBody: true, saveLead: async data => { assert.deepEqual(data, lead); saved = true; } }, async ({ post }) => {
     const response = await post(lead);
     assert.equal(saved, true);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { success: true, downloadUrl: '/catalogue.pdf' });
+    assert.deepEqual(await response.json(), { success: true, catalogues: expectedCatalogues });
   });
-  await withApp({ parsedBody: true, catalogueDownloadUrl: '/catalogue.pdf', saveLead: async () => { throw Error('save failed'); } }, async ({ post }) => {
+  await withApp({ parsedBody: true, saveLead: async () => { throw Error('save failed'); } }, async ({ post }) => {
     const response = await post(lead);
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).downloadUrl, undefined);
+    assert.equal((await response.json()).catalogues, undefined);
   });
 });
 

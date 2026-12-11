@@ -11,13 +11,6 @@
   },
   "headers": [
     {
-      "source": "/catalogue.pdf",
-      "headers": [
-        { "key": "Content-Disposition", "value": "attachment; filename=\"catalogue.pdf\"" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" }
-      ]
-    },
-    {
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
