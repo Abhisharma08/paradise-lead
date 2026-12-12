@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { readFile } from 'node:fs/promises';
 import { createApp } from '../server.mjs';
 import { validateLead } from '../public/validation.js';
 import configHandler from '../api/config.mjs';
@@ -9,8 +10,8 @@ import leadsHandler from '../api/leads.mjs';
 
 const lead = { name: 'Asha Kumar', phone: '9876543210', email: 'asha@example.com' };
 const expectedCatalogues = [
-  { id: 'office-seatings', label: 'Office Seatings', url: 'https://workdrive.zohoexternal.in/file/alya5f35083f9936540d98a8ec51ca3d87aa3' },
-  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: 'https://workdrive.zohoexternal.in/file/alya5b75967f635d64e23840488c410267356' },
+  { id: 'office-seatings', label: 'Office Seatings', url: '/catalogues/office-seatings.pdf' },
+  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: '/catalogues/furniture-catalogue.pdf' },
 ];
 async function withApp({ parsedBody = false, requestHandler, ...options }, run) {
   const server = createApp(options);
@@ -123,5 +124,20 @@ test('Vercel entry points serve config and reject invalid submissions without op
   });
   await withApp({ requestHandler: leadsHandler, parsedBody: true }, async ({ post }) => {
     assert.equal((await post({ ...lead, phone: '123' })).status, 400);
+  });
+});
+
+test('each catalogue route serves its correct PDF as an attachment', async () => {
+  await withApp({}, async ({ get }) => {
+    for (const [path, file, name] of [
+      ['/catalogues/office-seatings.pdf', 'Paradise - Office Seatings.pdf', 'Paradise - Office Seatings.pdf'],
+      ['/catalogues/furniture-catalogue.pdf', 'Paradise - Modular Furniture.pdf', 'Paradise - Furniture Catalogue.pdf'],
+    ]) {
+      const response = await get(path);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'application/pdf');
+      assert.equal(response.headers.get('content-disposition'), `attachment; filename="${name}"`);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(new URL(`../public/${file}`, import.meta.url)));
+    }
   });
 });

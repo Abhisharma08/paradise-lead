@@ -4,6 +4,6 @@ export const company = Object.freeze({
 });
 
 export const catalogues = Object.freeze([
-  { id: 'office-seatings', label: 'Office Seatings', url: 'https://workdrive.zohoexternal.in/file/alya5f35083f9936540d98a8ec51ca3d87aa3' },
-  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: 'https://workdrive.zohoexternal.in/file/alya5b75967f635d64e23840488c410267356' },
+  { id: 'office-seatings', label: 'Office Seatings', url: '/catalogues/office-seatings.pdf' },
+  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: '/catalogues/furniture-catalogue.pdf' },
 ]);

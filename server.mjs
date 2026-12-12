@@ -11,6 +11,8 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/validation.js', ['validation.js', 'text/javascript; charset=utf-8']],
+  ['/catalogues/office-seatings.pdf', ['Paradise - Office Seatings.pdf', 'application/pdf', 'Paradise - Office Seatings.pdf']],
+  ['/catalogues/furniture-catalogue.pdf', ['Paradise - Modular Furniture.pdf', 'application/pdf', 'Paradise - Furniture Catalogue.pdf']],
 ]);
 
 export const sheetDiagnosticHints = Object.freeze({
@@ -121,9 +123,12 @@ export function createApp({ saveLead = saveToSheets } = {}) {
         return json(200, { success: true, catalogues });
       }
       if ((req.method === 'GET' || req.method === 'HEAD') && staticFiles.has(path)) {
-        const [file, type] = staticFiles.get(path);
+        const [file, type, downloadName] = staticFiles.get(path);
         const contents = await readFile(resolve(root, 'public', file));
-        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+        res.writeHead(200, {
+          'Content-Type': type, 'Cache-Control': 'no-cache', 'Content-Length': contents.length,
+          ...(downloadName ? { 'Content-Disposition': `attachment; filename="${downloadName}"` } : {}),
+        });
         return res.end(req.method === 'HEAD' ? undefined : contents);
       }
       json(404, { error: 'Not found.' });

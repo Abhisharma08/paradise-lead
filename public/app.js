@@ -70,9 +70,9 @@ form.addEventListener('submit', async event => {
     if (result.success !== true || !Array.isArray(result.catalogues) || result.catalogues.length !== ids.length) throw new Error('Your catalogue links could not be loaded. Please try again.');
     const links = ids.map(id => {
       const catalogue = result.catalogues.find(item => item.id === id);
-      const url = new URL(catalogue?.url || '');
-      if (url.protocol !== 'https:' || url.hostname !== 'workdrive.zohoexternal.in' || !url.pathname.startsWith('/file/')) throw new Error('Your catalogue links could not be loaded. Please try again.');
-      return { id, url: url.href };
+      const expectedUrl = `/catalogues/${id}.pdf`;
+      if (catalogue?.url !== expectedUrl) throw new Error('Your catalogue links could not be loaded. Please try again.');
+      return { id, url: expectedUrl };
     });
     for (const { id, url } of links) {
       document.getElementById(id).href = url;
