@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { readFile } from 'node:fs/promises';
 import { createApp } from '../server.mjs';
 import { validateLead } from '../public/validation.js';
 import configHandler from '../api/config.mjs';
@@ -10,8 +9,7 @@ import leadsHandler from '../api/leads.mjs';
 
 const lead = { name: 'Asha Kumar', phone: '9876543210', email: 'asha@example.com' };
 const expectedCatalogues = [
-  { id: 'office-seatings', label: 'Office Seatings', url: '/catalogues/office-seatings.pdf' },
-  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: '/catalogues/furniture-catalogue.pdf' },
+  { id: 'paradise-catalogue', label: 'Download Catalogue', url: 'https://drive.google.com/uc?export=download&id=14INku4iLBC1n6JCW3bxZxi8ugtlqx-LP' },
 ];
 async function withApp({ parsedBody = false, requestHandler, ...options }, run) {
   const server = createApp(options);
@@ -46,7 +44,7 @@ test('validation accepts international names and 10-digit Indian mobile numbers'
   assert.equal(validateLead({ ...lead, email: 'asha@example' }).valid, false);
 });
 
-test('both catalogue links are returned only after Sheets confirms saving', async () => {
+test('single catalogue link is returned only after Sheets confirms saving', async () => {
   let finish;
   let started;
   const saving = new Promise(resolve => started = resolve);
@@ -103,7 +101,7 @@ test('serves form with button initially hidden and refuses arbitrary file paths'
   });
 });
 
-test('serverless mode accepts a parsed body and returns the two catalogue links after saving', async () => {
+test('serverless mode accepts a parsed body and returns the single catalogue link after saving', async () => {
   let saved = false;
   await withApp({ parsedBody: true, saveLead: async data => { assert.deepEqual(data, lead); saved = true; } }, async ({ post }) => {
     const response = await post(lead);
@@ -127,17 +125,3 @@ test('Vercel entry points serve config and reject invalid submissions without op
   });
 });
 
-test('each catalogue route serves its correct PDF as an attachment', async () => {
-  await withApp({}, async ({ get }) => {
-    for (const [path, file, name] of [
-      ['/catalogues/office-seatings.pdf', 'Paradise - Office Seatings.pdf', 'Paradise - Office Seatings.pdf'],
-      ['/catalogues/furniture-catalogue.pdf', 'Paradise - Modular Furniture.pdf', 'Paradise - Furniture Catalogue.pdf'],
-    ]) {
-      const response = await get(path);
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get('content-type'), 'application/pdf');
-      assert.equal(response.headers.get('content-disposition'), `attachment; filename="${name}"`);
-      assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(new URL(`../public/${file}`, import.meta.url)));
-    }
-  });
-});

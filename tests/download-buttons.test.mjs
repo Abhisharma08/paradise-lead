@@ -13,7 +13,7 @@ function screen(submitResponse) {
     setAttribute() {}, focus() {},
     click() { throw Error('Downloads must start only when the visitor selects a button.'); },
   });
-  const ids = ['download', 'status', 'form-hint', 'catalogue-downloads', 'lead-fields', 'office-seatings', 'furniture-catalogue', 'logo', 'name-error', 'phone-error', 'email-error'];
+  const ids = ['download', 'status', 'form-hint', 'catalogue-downloads', 'lead-fields', 'paradise-catalogue', 'logo', 'name-error', 'phone-error', 'email-error'];
   const elements = Object.fromEntries(ids.map(id => [id, element()]));
   elements['catalogue-downloads'].hidden = true;
   const form = element();
@@ -38,7 +38,7 @@ function screen(submitResponse) {
   return { elements, values, form, submissions: () => submissions, submit: () => form.listeners.submit({ preventDefault() {} }) };
 }
 
-test('buttons remain hidden during save and appear together after confirmation without automatic downloading', async () => {
+test('single download button stays hidden until save confirmation and does not download automatically', async () => {
   let finish;
   const saving = new Promise(resolve => finish = resolve);
   const page = screen(() => saving);
@@ -52,7 +52,7 @@ test('buttons remain hidden during save and appear together after confirmation w
   assert.equal(page.elements['lead-fields'].hidden, true);
   for (const catalogue of catalogues) assert.equal(page.elements[catalogue.id].href, catalogue.url);
   await page.submit();
-  assert.equal(page.submissions(), 1, 'selecting another catalogue must not resubmit the lead');
+  assert.equal(page.submissions(), 1, 'downloading again must not resubmit the lead');
 });
 
 test('failed submissions keep download buttons hidden and permit retry', async () => {

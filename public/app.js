@@ -66,11 +66,11 @@ form.addEventListener('submit', async event => {
       throw new Error(error.error || 'We could not save your details. Please try again.');
     }
     const result = await response.json();
-    const ids = ['office-seatings', 'furniture-catalogue'];
+    const ids = ['paradise-catalogue'];
     if (result.success !== true || !Array.isArray(result.catalogues) || result.catalogues.length !== ids.length) throw new Error('Your catalogue links could not be loaded. Please try again.');
     const links = ids.map(id => {
       const catalogue = result.catalogues.find(item => item.id === id);
-      const expectedUrl = `/catalogues/${id}.pdf`;
+      const expectedUrl = 'https://drive.google.com/uc?export=download&id=14INku4iLBC1n6JCW3bxZxi8ugtlqx-LP';
       if (catalogue?.url !== expectedUrl) throw new Error('Your catalogue links could not be loaded. Please try again.');
       return { id, url: expectedUrl };
     });
@@ -81,14 +81,14 @@ form.addEventListener('submit', async event => {
     leadFields.hidden = true;
     downloads.hidden = false;
     status.dataset.error = 'false';
-    status.textContent = 'Thank you. Your details have been saved. Choose a catalogue to download.';
+    status.textContent = 'Thank you. Your details have been saved. Your catalogue is ready to download.';
   } catch (error) {
     status.dataset.error = 'true';
     status.textContent = error.name === 'TimeoutError' ? 'This is taking longer than expected. Please try again.' : error.message;
   } finally {
     busy = false;
     fields.forEach(key => form.elements[key].readOnly = submitted);
-    buttonText.textContent = 'Get Catalogues';
+    buttonText.textContent = 'Get Catalogue';
     update();
   }
 });

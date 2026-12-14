@@ -4,6 +4,5 @@ export const company = Object.freeze({
 });
 
 export const catalogues = Object.freeze([
-  { id: 'office-seatings', label: 'Office Seatings', url: '/catalogues/office-seatings.pdf' },
-  { id: 'furniture-catalogue', label: 'Furniture Catalogue', url: '/catalogues/furniture-catalogue.pdf' },
+  { id: 'paradise-catalogue', label: 'Download Catalogue', url: 'https://drive.google.com/uc?export=download&id=14INku4iLBC1n6JCW3bxZxi8ugtlqx-LP' },
 ]);

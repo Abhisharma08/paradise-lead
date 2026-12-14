@@ -11,8 +11,6 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/validation.js', ['validation.js', 'text/javascript; charset=utf-8']],
-  ['/catalogues/office-seatings.pdf', ['Paradise - Office Seatings.pdf', 'application/pdf', 'Paradise - Office Seatings.pdf']],
-  ['/catalogues/furniture-catalogue.pdf', ['Paradise - Modular Furniture.pdf', 'application/pdf', 'Paradise - Furniture Catalogue.pdf']],
 ]);
 
 export const sheetDiagnosticHints = Object.freeze({
